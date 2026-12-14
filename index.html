@@ -609,8 +609,15 @@ sequenceDiagram
       setStatus('That drag carried only a file path, which a web page cannot open. Drag the file from Finder/Explorer, drag the selected text instead, or use Open….', true);
       return;
     }
-    if (text.trim()) loadText(text, 'dropped text');
+    if (text.trim()) { setTitle(null); loadText(text, 'dropped text'); }
   });
+
+  // Tab title: the opened file's name without its last extension ("flow.puml" -> "flow — ez-sequence").
+  const APP_TITLE = document.title;
+  function setTitle(fileName) {
+    const base = fileName ? fileName.replace(/(.)\.[^.]+$/, '$1') : '';
+    document.title = base ? `${base} — ${APP_TITLE}` : APP_TITLE;
+  }
 
   const MAX_FILE = 2 * 1024 * 1024;
   async function loadFile(file) {
@@ -618,6 +625,7 @@ sequenceDiagram
     let txt;
     try { txt = await file.text(); } catch (err) { setStatus(`Could not read ${file.name}: ${err.message}`, true); return; }
     if (txt.includes('\u0000')) { setStatus(`${file.name} does not look like a text file.`, true); return; }
+    setTitle(file.name);
     await loadText(txt, file.name);
   }
   const PUML_EXT = /\.(puml|plantuml|pu|iuml|wsd)$/i;
@@ -679,7 +687,9 @@ sequenceDiagram
     showZoom();
 
     const fromHash = await decodeHash(location.hash);
-    editor.value = fromHash !== null ? fromHash : load('src', SAMPLE);
+    // New windows start empty (an installed-app window would otherwise reopen the last diagram).
+    // A shared link still opens the diagram carried in its hash.
+    editor.value = fromHash !== null ? fromHash : '';
     if (fromHash !== null) save('src', fromHash);
 
     configureMermaid();
